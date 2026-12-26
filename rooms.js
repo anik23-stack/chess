@@ -96,5 +96,5 @@ const rooms=(()=>{
   later(300)
   return exchange
  }
- return {enter,connect,normalize,valid,last:()=>get(latest),invite:code=>base+'/play/?join='+code}
+ return {enter,connect,normalize,valid,last:()=>get(latest),invite:code=>'https://anik23-stack.github.io/chess/?join='+code}
 })()
