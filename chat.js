@@ -109,7 +109,7 @@ function matchChat(panel,session){
  }
  function refresh(){
   const state=session.state
-  const active=state.chat&&state.white&&state.black&&!state.outcome
+  const active=state.chat&&state.white&&state.black&&!state.welcoming&&!state.outcome
   if(active&&round===state.id)return
   disconnect()
   expand(false)

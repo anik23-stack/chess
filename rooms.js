@@ -42,7 +42,7 @@ const rooms=(()=>{
    try{localStorage.setItem(seatKey(code),key)}catch{}
   }
   try{
-   const state=await request({action,name,code,key,...(action==='create'?settings:{})})
+   const state=await request({action,name,code,key,intro:action==='join',...(action==='create'?settings:{})})
    if(action==='create'&&state.minutes===undefined&&(settings.minutes||settings.color!=='w')){
     throw new RoomError('This room server needs the update for colour and time controls. Try White with no time limit.',409)
    }
@@ -70,7 +70,9 @@ const rooms=(()=>{
    const before=session.state
    if(!reading)report('Sending…',true)
    try{
-    const next=await request({action,move,code,key:session.key,id:before.id,revision:before.revision})
+    // The first sync after the guest's intro releases the clock for both seats.
+    const ready=reading&&before.welcoming===before.side
+    const next=await request({action,move,code,key:session.key,id:before.id,revision:before.revision,ready})
     if(stopped)return
     failures=0
     if(!next.unchanged && next.revision>session.state.revision){

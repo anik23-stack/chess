@@ -16,8 +16,12 @@ require updating the separate leaderboard worker and its client.
   Scanning with a phone camera opens **Join room** with the code filled in.
   Enter a nickname and join to take the remaining seat.
 
-Choose no time limit or 1, 3, 5, 10, 15 or 30 minutes per player. Clocks start when
-the board opens locally or when the second seat fills online. Time keeps running
+All four modes show a personalised welcome. Use Skip intro to go straight to the board.
+Refreshing the board or using Resume room skips the welcome.
+
+Choose no time limit or 1, 3, 5, 10, 15 or 30 minutes per player. The clock starts
+after the welcome. Online play waits for the guest to finish or skip the intro, with
+a 20-second limit if the guest disconnects during it. Time keeps running
 when you leave the tab. A player who runs out of time loses unless the opponent has
 only a king or a king and one bishop or knight, in which case the game is drawn.
 

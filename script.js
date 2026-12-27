@@ -174,7 +174,11 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
    for(const move of previous.moves)history.push(game.move(move))
    flipped=previous.flipped
    redoStack=previous.redoStack||[]
-   if(minutes&&previous.clock)clock=previous.clock
+   if(minutes&&previous.clock){
+    clock=previous.clock
+    // Charge time away from a saved game, but exclude the welcome itself.
+    if(fromWelcome&&clock.since!==null)clock.since=Math.min(Date.now(),clock.since+(settings.introDuration||0))
+   }
    outcome=previous.outcome
    if(previous.gameId)gameId=previous.gameId
   }catch{
@@ -640,7 +644,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
  const reset=root.querySelector('#reset')
  function canMove(){
   return !outcome&&(!level||game.turn()===human)&&
-   (!session||(!blocked&&session.state.white&&session.state.black&&session.state.side===game.turn()))
+   (!session||(!blocked&&!session.state.welcoming&&session.state.white&&session.state.black&&session.state.side===game.turn()))
  }
  function roomControls(){
   const state=session.state
@@ -652,6 +656,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
   connection.textContent=copyMessage||connectionMessage||(!session.remembered?'Keep this tab open to retain your seat.':identity+(waiting?' · Share the code above':' · Connected'))
   connection.classList.toggle('warning',blocked)
   if(waiting)status.textContent='Waiting for a friend to join…'
+  else if(state.welcoming)status.textContent=state.welcoming===mine?'Starting game…':'Your friend is watching the welcome…'
   else if(!outcome){
    status.textContent=(mine===game.turn()?'Your turn':names[game.turn()]+'’s turn')+
     ' · '+colorName(game.turn())+(game.inCheck()?' in check':'')
@@ -660,7 +665,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
   proposal.querySelector('span').textContent=outcome?'Rematch?':'Draw offered'
   root.querySelector('#accept').disabled=root.querySelector('#decline').disabled=blocked
   undo.hidden=redo.hidden=true
-  draw.hidden=resign.hidden=!!outcome||waiting
+  draw.hidden=resign.hidden=!!outcome||waiting||!!state.welcoming
   draw.textContent=state.offer===mine?'Cancel draw offer':'Offer draw'
   draw.disabled=blocked||!!incoming
   resign.textContent='Resign'
@@ -704,8 +709,8 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
    if(move.isKingsideCastle())positionPiece('h'+move.to[1],'f'+move.to[1])
    if(move.isQueensideCastle())positionPiece('a'+move.to[1],'d'+move.to[1])
   }
-  if(before&&(!before.white||!before.black)&&state.white&&state.black){
-   root.querySelector('#qr-dialog').close()
+  if(before&&(!before.white||!before.black)&&state.white&&state.black)root.querySelector('#qr-dialog').close()
+  if(before&&(!before.white||!before.black||before.welcoming)&&state.white&&state.black&&!state.welcoming){
    tone(660)
    shower('confetti')
   }
