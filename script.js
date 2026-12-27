@@ -58,8 +58,17 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
     <div id="room-bar" hidden>
      <div class="invite-controls">
       <button id="copy-code" class="minor" title="Copy room code"></button>
-      <button id="invite" class="minor">Copy invite link</button>
+      <button id="invite" class="minor" aria-label="Copy invite link"><span>Copy</span> invite link</button>
+      <button id="show-qr" class="minor" aria-label="Show room QR code" title="Show room QR code" aria-haspopup="dialog">
+       <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM11 12h3v3h4v4M11 18h3M17 12h2"/></svg>
+       <span>QR code</span>
+      </button>
+      <button id="toggle-chat" class="minor" aria-label="Messages" aria-expanded="false" aria-controls="chat" hidden>
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M7 18 3 21V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4ZM8 9h8m-8 4h5"/></svg>
+       <span>Chat</span>
+      </button>
      </div>
+     <button id="chat-preview" aria-label="Read new message" hidden></button>
      <div id="connection" role="status"></div>
      <div id="proposal" hidden><span></span><button id="accept">Accept</button><button id="decline">Decline</button></div>
     </div>
@@ -91,11 +100,13 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
      </div>
     </div>
     <div class="panel" id="chat" hidden>
-     <h2>Match chat</h2>
-     <p></p>
-     <button id="connect-chat" class="minor">Join chat</button>
-     <div role="log" aria-label="Match messages"></div>
-     <form hidden autocomplete="off">
+     <div class="chat-heading">
+      <h2>Match chat</h2>
+      <p role="status"></p>
+      <button id="close-chat" aria-label="Close messages">×</button>
+     </div>
+     <div role="log" tabindex="0" aria-label="Match messages"></div>
+     <form autocomplete="off">
       <input aria-label="Message" placeholder="Message…" maxlength="300" autocomplete="off" required>
       <button type="submit">Send</button>
      </form>
@@ -120,6 +131,12 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
    <h3 id="question"></h3>
    <div id="choices"></div>
    <button class="minor" id="cancel">Cancel</button>
+  </dialog>
+  <dialog id="qr-dialog" aria-labelledby="qr-title">
+   <h3 id="qr-title">Scan to join</h3>
+   <img alt="QR code for this chess room">
+   <p>Scan with your phone camera or enter room code <b></b>.</p>
+   <form method="dialog"><button class="minor">Close</button></form>
   </dialog>
   <div class="victory" hidden aria-hidden="true"><div class="winner"></div><strong class="shine">You WON</strong></div>`
  root.querySelector('.home').after(hubButton())
@@ -688,6 +705,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
    if(move.isQueensideCastle())positionPiece('a'+move.to[1],'d'+move.to[1])
   }
   if(before&&(!before.white||!before.black)&&state.white&&state.black){
+   root.querySelector('#qr-dialog').close()
    tone(660)
    shower('confetti')
   }
@@ -715,7 +733,21 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}
    }catch{window.prompt('Copy '+label.toLowerCase(),value)}
   }
   copy.onclick=()=>copyValue(code,'Room code')
-  root.querySelector('#invite').onclick=()=>copyValue(rooms.invite(code),'Invitation')
+  const invitation=rooms.invite(code)
+  root.querySelector('#invite').onclick=()=>copyValue(invitation,'Invitation')
+  const qrDialog=root.querySelector('#qr-dialog')
+  root.querySelector('#show-qr').onclick=()=>{
+   const image=qrDialog.querySelector('img')
+   if(!image.hasAttribute('src')){
+    const qr=qrcode(0,'M')
+    qr.addData(invitation)
+    qr.make()
+    image.src=qr.createDataURL(8,32)
+    qrDialog.querySelector('b').textContent=code
+   }
+   qrDialog.showModal()
+  }
+  qrDialog.onclick=event=>{if(event.target===qrDialog)qrDialog.close()}
   draw.onclick=()=>send(session.state.offer?'decline':'offer')
   resign.onclick=()=>ask('Resign this game?',[['Resign',()=>send('resign')]])
   root.querySelector('#accept').onclick=()=>send(outcome?'rematch':'accept')

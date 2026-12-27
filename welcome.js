@@ -102,8 +102,9 @@ function setMode(value){
  document.querySelector('label[for=opponent]').hidden=opponentInput.hidden=opponentInput.disabled=mode!=='local'
  document.querySelector('label[for=code]').hidden=codeInput.hidden=mode!=='join'
  codeInput.required=mode==='join'
- tip.hidden=mode!=='create'
- tip.textContent='Share the code with a friend. The clock starts when they join.'
+ tip.hidden=mode!=='create'&&mode!=='join'
+ tip.textContent=(mode==='create'&&settings().minutes?'The clock starts when your friend joins. ':'')+
+  'Match chat connects automatically. Your opponent may see your IP address.'
  document.querySelector('#intro').textContent=mode==='computer'?'Practice privately. Computer games are unranked.':'Use nicknames. Names and wins are public.'
  document.querySelector('#color-choice').hidden=!['create','computer'].includes(mode)
  document.querySelector('#level-choice').hidden=mode!=='computer'
@@ -112,6 +113,7 @@ function setMode(value){
  opponentInput.setCustomValidity('')
  problem.hidden=true
 }
+minutes.onchange=()=>setMode(mode)
 modeButtons.forEach(button=>button.onclick=()=>setMode(button.dataset.mode))
 const invited=rooms.normalize(new URLSearchParams(location.search).get('join')||'')
 if(rooms.valid(invited)){

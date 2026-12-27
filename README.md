@@ -12,7 +12,9 @@ require updating the separate leaderboard worker and its client.
   The AI runs in the browser. Practice games stay out of the public standings.
 - **Same device** lets two people take turns on one board.
 - **Create room** lets the host choose White, Black or Random. Share the six-character
-  code or invite link. A friend chooses **Join room** and takes the remaining seat.
+  code or invite link, or press **QR code** to show a scannable invitation.
+  Scanning with a phone camera opens **Join room** with the code filled in.
+  Enter a nickname and join to take the remaining seat.
 
 Choose no time limit or 1, 3, 5, 10, 15 or 30 minutes per player. Clocks start when
 the board opens locally or when the second seat fills online. Time keeps running
@@ -28,7 +30,9 @@ A draw needs acceptance, resignation ends the game immediately, and rematches sw
 Online games don't allow undo. Moves usually appear in about two seconds.
 The leaderboard records finished games once and doesn't expose room codes or moves.
 
-Both players can select **Join chat** during the match. WebRTC sends text directly
+Chat connects automatically when both players are present. On a phone, tap the
+speech bubble beside the invitation or a translucent message preview to reply.
+Tap outside the chat to return to the board. WebRTC sends text directly
 between the browsers. The server exchanges temporary connection details only.
 This may reveal your IP address to your opponent. Some networks block direct connections.
 The last 100 messages are visible in the open tab and clear on leaving or game end.
@@ -54,5 +58,6 @@ If offline, reopen the same game site or file in the same browser to retry pendi
 
 Optional same-device intro pictures go in photos/1.jpg through photos/4.jpg.
 The bundled chess.js 1.4.0 rules library uses the BSD-2-Clause license in vendor/LICENSE.txt.
+The bundled qrcode-generator 1.4.4 uses the MIT license in vendor/qrcode-LICENSE.txt.
 Font licenses are included in fonts/. The music, fonts and holiday effects come from the
 original Tic Tac Toe project. This copy has no runtime dependency on that folder.

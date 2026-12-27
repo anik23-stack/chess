@@ -231,7 +231,17 @@ li:first-child span:last-child{color:#ffdd8a}
 .public-link{color:#94f1df;font-size:14px;margin-top:5px;text-underline-offset:4px}
 .public-link:hover{color:#ffe398}
 #leaderboard ol:empty::before{content:attr(data-empty);display:block;padding:18px 6px;color:#d2d1e7;font-size:15px;font-weight:500}
-#room-bar{width:100%}
+#room-bar{width:100%;position:relative;z-index:2}
+.invite-controls button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px}
+.invite-controls svg{width:18px;height:18px;flex:none}
+#show-qr{color:#a1f4df}
+#toggle-chat,#close-chat{display:none}
+#qr-dialog{width:min(90vw,340px);padding:22px}
+#qr-dialog h3{color:#ffde95;font-size:1.35rem;margin-bottom:14px}
+#qr-dialog img{display:block;width:min(100%,228px,48svh);height:auto;image-rendering:pixelated;border-radius:12px;margin:auto}
+#qr-dialog p{font-size:.95rem;color:#dedcf1}
+#qr-dialog b{color:#ffde95;letter-spacing:.1em}
+#qr-dialog button{padding-inline:32px}
 .invite-controls,#proposal:not([hidden]){display:flex;justify-content:center;align-items:center;gap:10px}
 .invite-controls button{padding:7px 14px;font-size:.89rem}
 #copy-code{font:800 1.1rem monospace;letter-spacing:.11em;color:#ffe397;border-color:#fbd08888}
@@ -265,16 +275,77 @@ li:first-child span:last-child{color:#ffdd8a}
 .actions button{white-space:nowrap}
 .actions .minor{padding-inline:13px}
 #redo:enabled,#undo:enabled{color:#a2ffed}
-#chat{padding:14px 20px;text-align:left}
+#chat{padding:14px 18px;text-align:left;min-height:0}
+#chat:not([hidden]){display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+.chat-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #chat h2{margin:0;font:750 1rem system-ui;color:#a1f4df}
-#chat p{font-size:.83rem;line-height:1.35;margin:6px 0 10px;color:#dcd9ef}
-#chat [role=log]:not(:empty){height:100px;overflow:auto;overflow-wrap:anywhere;font:500 .92rem/1.5 system-ui;margin:8px 0}
+#chat p{font-size:.85rem;margin:0;color:#dcd9ef}
+#chat [role=log]{overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin;overscroll-behavior:contain;font:500 .94rem/1.5 system-ui}
+#chat [role=log]:empty::before{content:"Say hello to your opponent.";color:#bdbbd6}
+#chat [role=log] div+div{margin-top:3px}
+#chat input{width:0}
+#chat form button:disabled{opacity:.5;cursor:wait}
 #chat b{color:#ffdd97}
 #chat form:not([hidden]){display:flex;gap:6px}
 #chat input{min-width:0;flex:1;border-radius:12px;padding:9px 12px;border:1px solid #ffffff44;background:#131532;color:white;font:1rem system-ui}
 #chat form button{color:#161633;background:#86eddb;font-size:.9rem;border-radius:12px;padding:8px 12px}
 #chat input:focus-visible{outline:2px solid #86eddb}
-.online .sidebar:has(#chat:not([hidden])){grid-template-rows:auto auto 1fr}
+/* The board sets the row height. Extra messages and scores scroll in their own panels. */
+@media(min-width:801px){
+ .online .sidebar{contain:size;min-height:0;gap:12px;grid-template-rows:auto minmax(0,1fr)}
+ .online .sidebar:has(#chat:not([hidden])){grid-template-rows:auto clamp(156px,22svh,212px) minmax(0,1fr)}
+ .online .sidebar:has(#chat:not([hidden])) .record{padding-block:12px}
+ .online .record:has(#resign:not([hidden])) #history{height:46px}
+ .online .moves-label{margin:9px 0 4px}
+ .online .options{margin-top:6px}
+ .online #leaderboard{min-height:0;padding-block:14px}
+ .online #leaderboard ol{min-height:0}
+ .online .sidebar:has(#chat:not([hidden])) .trophy{display:none}
+ .online #rank-title{margin:0 0 8px;font-size:1.35rem}
+ .online .legend{margin-bottom:6px}
+ .online #leaderboard li{min-height:40px;padding-block:5px;margin-bottom:5px}
+ .online .saved{margin:6px 0 0}
+ .online #status{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(max-width:800px){
+ .online .invite-controls{gap:6px}
+ .online .invite-controls button{padding:7px 10px;min-height:40px}
+ #show-qr span,#invite span{display:none}
+ #invite{text-transform:capitalize}
+ #toggle-chat:not([hidden]){display:inline-flex;position:relative;color:#a1f4df}
+ #toggle-chat[aria-expanded=true]{background:#86eddb;color:#161633}
+ #toggle-chat.unread::after{content:"";position:absolute;right:0;top:0;width:10px;height:10px;border-radius:50%;background:#ffb979;box-shadow:0 0 0 2px #302e55}
+ #room-bar #chat:not(.expanded){display:none}
+ #room-bar #chat.expanded{
+  position:absolute;inset:46px 0 auto;height:clamp(165px,32svh,265px);padding:10px 12px 14px;
+  background:#171936ef;backdrop-filter:blur(14px);border-color:#99f5e674;animation:none;
+  box-shadow:0 12px 36px #080a28aa
+ }
+ #close-chat{display:block;background:transparent;color:#fff;font:1.6rem/1 system-ui;width:36px;height:36px}
+ #chat p{font-size:.8rem}
+ #chat-preview:not([hidden]){
+  display:block;overflow-wrap:anywhere;
+  position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  width:min(90vw,420px);text-align:left;padding:12px 16px;border-radius:18px;
+  color:white;background:#191a3fd4;backdrop-filter:blur(12px);border:1px solid #abffee77;
+  box-shadow:0 8px 25px #06092666;font:500 .95rem/1.45 system-ui
+ }
+ #chat-preview span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ #chat-preview b{color:#ffdc93}
+}
+@media(max-width:420px){
+ .online .invite-controls button{font-size:.83rem;padding-inline:8px;gap:4px}
+ .online #copy-code{font-size:.94rem;letter-spacing:.06em}
+ #toggle-chat span{display:none}
+ #toggle-chat,#show-qr{width:40px}
+}
+@media(max-width:350px){
+ .online .invite-controls{gap:4px}
+ .online .invite-controls button{padding-inline:5px}
+ .online #copy-code{letter-spacing:0}
+ #chat .chat-heading{gap:2px}
+ #chat h2{font-size:.9rem}
+}
 @media(min-width:801px){
  #game nav{justify-content:flex-start}
  #game nav .hub-link{order:2;margin-left:auto}
