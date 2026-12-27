@@ -1,6 +1,6 @@
 // This origin, offline queue and score cache are used exclusively by Holiday Chess.
 const chessLeaderboard=(()=>{
- const url='https://holiday-chess-scores-3fjng1.divineridge8192.chatgpt.site'
+ const url=location.pathname.startsWith('/play/')&&location.protocol!=='file:'?location.origin:'https://holiday-chess-scores-3fjng1.divineridge8192.chatgpt.site'
  const cacheKey='holiday-chess.public.v1'
  const prefix='holiday-chess.pending.v1.'
  const pending=new Map()

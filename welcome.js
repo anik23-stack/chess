@@ -90,6 +90,9 @@ const tip=document.querySelector('#room-tip')
 const problem=document.querySelector('#room-error')
 const resume=document.querySelector('#resume-room')
 const submitText=form.querySelector('.start-button span')
+const minutes=document.querySelector('#minutes')
+for(const [value,label] of Object.entries(matchSettings.times))minutes.add(new Option(label,value))
+const settings=()=>({minutes:Number(minutes.value),color:form.elements.color.value})
 let mode='local'
 function setMode(value){
  if(form.inert)return
@@ -100,8 +103,12 @@ function setMode(value){
  document.querySelector('label[for=code]').hidden=codeInput.hidden=mode!=='join'
  codeInput.required=mode==='join'
  tip.hidden=mode!=='create'
- tip.textContent='You’ll play White. Send the room code to a friend to play Black.'
- submitText.textContent={local:'Start playing',create:'Create room',join:'Join room'}[mode]
+ tip.textContent='Share the code with a friend. The clock starts when they join.'
+ document.querySelector('#intro').textContent=mode==='computer'?'Practice privately. Computer games are unranked.':'Use nicknames. Names and wins are public.'
+ document.querySelector('#color-choice').hidden=!['create','computer'].includes(mode)
+ document.querySelector('#level-choice').hidden=mode!=='computer'
+ document.querySelector('#time-choice').hidden=mode==='join'
+ submitText.textContent={local:'Start playing',computer:'Play computer',create:'Create room',join:'Join room'}[mode]
  opponentInput.setCustomValidity('')
  problem.hidden=true
 }
@@ -128,7 +135,7 @@ async function startOnline(action,code){
  if(!soundMuted&&action!=='sync')music.play().catch(()=>{})
  let session
  try{
-  session=await rooms.enter(action,playerInput.value.trim(),code)
+  session=await rooms.enter(action,playerInput.value.trim(),code,settings())
  }catch(error){
   music.pause()
   form.inert=false
@@ -165,8 +172,13 @@ form.addEventListener('submit',async event=>{
  }
  event.preventDefault()
  if(form.inert)return
- if(mode!=='local')return startOnline(mode,codeInput.value)
- saveProfile(name,opponent,soundMuted)
+ if(mode==='create'||mode==='join')return startOnline(mode,codeInput.value)
+ const options={minutes:Number(minutes.value)}
+ if(mode==='computer'){
+  options.level=document.querySelector('#level').value
+  options.side=matchSettings.resolveSide(settings().color)
+ }
+ saveProfile(name,opponentInput.value.trim(),soundMuted)
  form.inert=true
  soundToggle.disabled=true
  const music=document.querySelector('#music')
@@ -175,14 +187,14 @@ form.addEventListener('submit',async event=>{
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  const ready=loadGameStyle()
- if(!reduced){
+ if(!reduced&&mode==='local'&&!options.minutes){
   if(!location.pathname.startsWith('/play/'))loadPhotos()
   await Promise.race([playback,wait(600)])
   await playIntro(name)
  }
- const destination=location.protocol==='file:'?'#game':'game.html?'+new URLSearchParams({player:name,opponent})
- history.pushState({name,opponent},'',destination)
- await showGame(ready,name,opponent,true,!reduced)
+ const destination=location.protocol==='file:'?'#game':'game.html?'+new URLSearchParams({player:name,opponent,...options})
+ history.pushState({name,opponent,options},'',destination)
+ await showGame(ready,name,opponent,true,!reduced,null,options)
 })
 
 function loadGameStyle(){
@@ -195,7 +207,7 @@ function loadGameStyle(){
  return ready
 }
 
-async function showGame(ready,name,opponent,fromWelcome,animate,session=null){
+async function showGame(ready,name,opponent,fromWelcome,animate,session=null,options={}){
  const styles=await ready
  const cut=document.querySelector('#cut')
  cut.replaceChildren()
@@ -207,7 +219,7 @@ async function showGame(ready,name,opponent,fromWelcome,animate,session=null){
  document.querySelector('#welcome-style').remove()
  document.title='Chess'
  document.querySelector('meta[name=theme-color]').content='#11132b'
- openGame(name,opponent,!soundMuted,fromWelcome,session)
+ openGame(name,opponent,!soundMuted,fromWelcome,session,options)
  if(animate){
   await cut.animate([{opacity:1},{opacity:0}],{duration:480,fill:'forwards'}).finished
  }
@@ -223,7 +235,7 @@ if(location.hash.startsWith('#room=')){
  startOnline('sync',location.hash.slice(6))
 }else if(location.hash==='#game'){
  const state=history.state
- showGame(loadGameStyle(),state?.name??profile.white,state?.opponent??profile.black,false,false)
+ showGame(loadGameStyle(),state?.name??profile.white,state?.opponent??profile.black,false,false,null,state?.options)
 }
 form.addEventListener('input',()=>{
  playerInput.setCustomValidity('')

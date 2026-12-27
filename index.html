@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11132b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='28' font-size='30' fill='%23ffdc85'%3E♞%3C/text%3E%3C/svg%3E">
   <title>Welcome to Chess</title>
   <link rel="stylesheet" href="festive.css">
   <link id="welcome-style" rel="stylesheet" href="welcome.css">
@@ -38,9 +39,10 @@
       <path class="stars" fill="#fff2b8" d="M20 43l3 12 10 3-10 3-3 12-3-12-10-3 10-3ZM195 22l3 12 10 3-10 3-3 12-3-12-10-3 10-3Z"/>
     </svg>
     <h1>Chess<span>.</span></h1>
-    <p class="intro">Use nicknames. Names and wins are public.</p>
+    <p class="intro" id="intro">Use nicknames. Names and wins are public.</p>
     <div class="modes" role="group" aria-label="Play mode">
       <button type="button" data-mode="local" aria-pressed="true">Same device</button>
+      <button type="button" data-mode="computer" aria-pressed="false">vs Computer</button>
       <button type="button" data-mode="create" aria-pressed="false">Create room</button>
       <button type="button" data-mode="join" aria-pressed="false">Join room</button>
     </div>
@@ -51,6 +53,20 @@
       <input id="opponent" name="opponent" type="text" maxlength="32" autocomplete="off" placeholder="Guest">
       <label for="code" hidden>Room code</label>
       <input id="code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" placeholder="6 characters" hidden>
+      <fieldset id="color-choice" hidden>
+        <legend>Your colour</legend>
+        <label><input type="radio" name="color" value="w" checked><i></i>White</label>
+        <label><input type="radio" name="color" value="random"><i></i>Random</label>
+        <label><input type="radio" name="color" value="b"><i></i>Black</label>
+      </fieldset>
+      <div class="settings">
+        <label id="level-choice" hidden>Difficulty
+          <select id="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>
+        </label>
+        <label id="time-choice">Time per player
+          <select id="minutes"></select>
+        </label>
+      </div>
       <p id="room-tip" hidden></p>
       <button class="start-button" type="submit">
         <span>Start playing</span>
@@ -104,9 +120,12 @@
   <script src="festive.js"></script>
   <script src="vendor/chess.js"></script>
   <script src="pieces.js"></script>
+<script src="match.js"></script>
+<script src="computer.js"></script>
 <script src="scores.js"></script>
 <script src="script.js"></script>
   <script src="rooms.js"></script>
+  <script src="chat.js"></script>
   <script src="welcome.js"></script>
 </body>
 </html>

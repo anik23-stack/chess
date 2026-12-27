@@ -13,12 +13,14 @@ const rooms=(()=>{
  }
  async function request(payload){
   try{
+   const start=Date.now()
    const response=await fetch(base+'/rooms',{
     method:'POST',referrerPolicy:'no-referrer',cache:'no-store',
     body:JSON.stringify(payload),signal:AbortSignal.timeout(10000)
    })
    const result=await response.json()
    if(!response.ok)throw new RoomError(result.error||'Room unavailable.',response.status)
+   if(result.now)result.offset=result.now-(start+Date.now())/2
    return result
   }catch(error){
    if(error instanceof RoomError)throw error
@@ -32,7 +34,7 @@ const rooms=(()=>{
    return true
   }catch{return false}
  }
- async function enter(action,name,rawCode=''){
+ async function enter(action,name,rawCode='',settings={}){
   const code=normalize(rawCode)
   if(action!=='create'&&!valid(code))throw new RoomError('Enter the six-character room code.',400)
   const key=action==='create'?chessLeaderboard.newId():get(seatKey(code))||chessLeaderboard.newId()
@@ -40,7 +42,10 @@ const rooms=(()=>{
    try{localStorage.setItem(seatKey(code),key)}catch{}
   }
   try{
-   const state=await request({action,name,code,key})
+   const state=await request({action,name,code,key,...(action==='create'?settings:{})})
+   if(action==='create'&&state.minutes===undefined&&(settings.minutes||settings.color!=='w')){
+    throw new RoomError('This room server needs the update for colour and time controls. Try White with no time limit.',409)
+   }
    return {state,key,remembered:remember(state.code,key)}
   }catch(e){
    if([403,404].includes(e.status)&&get(latest)===code){
@@ -72,6 +77,7 @@ const rooms=(()=>{
      session.state=next
      apply(next,before)
     }
+    if(next.unchanged&&next.offset!==undefined)session.state.offset=next.offset
     if(!reading||!sending)report('',false)
    }catch(e){
     if([403,404].includes(e.status)){
@@ -86,7 +92,7 @@ const rooms=(()=>{
    }finally{
     if(reading)polling=false
     else sending=false
-    later(failures?Math.min(12000,1500*failures):reading?1600:500)
+    later(failures?Math.min(12000,1500*failures):reading?(session.state.clock&&!session.state.outcome?700:1600):500)
    }
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)later(0)})
@@ -96,5 +102,9 @@ const rooms=(()=>{
   later(300)
   return exchange
  }
- return {enter,connect,normalize,valid,last:()=>get(latest),invite:code=>'https://anik23-stack.github.io/chess/?join='+code}
+ function signal(session,id,signal){
+  return request({action:'signal',code:session.state.code,key:session.key,id,signal})
+ }
+ const invite=code=>(location.protocol==='file:'?'https://anik23-stack.github.io/chess/':new URL('.',location.href).href)+'?join='+code
+ return {enter,connect,normalize,valid,last:()=>get(latest),invite,signal}
 })()

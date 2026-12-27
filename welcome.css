@@ -158,3 +158,31 @@ label small{font-weight:500;color:#b7bad7}
 #room-error{color:#ffb5af;margin-top:18px}
 #resume-room:not([hidden]){display:block;margin:20px auto -6px;padding:6px 12px;background:none;border:none;cursor:pointer;color:#8ff3de;font:700 .95rem system-ui}
 #resume-room:hover{text-decoration:underline}
+
+.modes{display:grid;grid-template-columns:1fr 1fr;margin-bottom:14px}
+.modes button{font-size:.9rem}
+#color-choice{border:0;padding:0;margin:0;min-width:0}
+#color-choice:not([hidden]),.settings{display:flex;gap:8px}
+#color-choice legend{padding:0;margin:0 0 7px;font-size:.9rem}
+#color-choice label,.settings label{flex:1;min-width:0}
+#color-choice label{position:relative;display:flex;gap:6px;align-items:center;justify-content:center;cursor:pointer;padding:11px 0;border:1px solid #ffffff32;border-radius:13px;color:#dadbed;background:#10112c85;font-size:clamp(.75rem,3.5vw,.9rem)}
+#color-choice label:has(:checked){border-color:#86eddb;color:#99ffea;background:#86eddb15}
+#color-choice label:has(:focus-visible),select:focus-visible{outline:2px solid #86eddb;outline-offset:2px}
+#color-choice input{position:absolute;opacity:0;min-height:0;width:1px;height:1px}
+#color-choice i{width:15px;height:15px;border:1px solid #ffffffaa;border-radius:50%;background:ivory}
+#color-choice [value=b]+i{background:#080a19}
+#color-choice [value=random]+i{background:linear-gradient(90deg,ivory 50%,#080a19 50%);transform:rotate(38deg)}
+.settings:has(#time-choice[hidden]){display:none}
+.settings select{display:block;width:100%;margin-top:7px;min-height:44px;border:1px solid #ffffff32;border-radius:13px;padding:0 10px;font:600 .9rem system-ui;background:#10112cbf;color:white;cursor:pointer}
+@media(max-width:395px){.settings select{font-size:.8rem;padding:0 3px}}
+@media(max-height:900px){
+ body{padding-block:12px}
+ .welcome-card{padding-block:16px}
+ .crest{max-height:58px}
+ .intro{font-size:.9rem;margin:7px 0 12px}
+ form{gap:8px}
+ input,#opponent{min-height:44px}
+ .start-button{min-height:48px}
+ .sound-toggle{margin-top:19px}
+ .welcome-card .hub-link{margin-top:12px;padding-block:7px}
+}

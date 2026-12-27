@@ -29,7 +29,13 @@ function saveProfile(white,black,muted){
  return save(profileKey,{white,black,muted})
 }
 
-function openGame(white,black,soundOn,fromWelcome=false,session=null){
+function openGame(white,black,soundOn,fromWelcome=false,session=null,settings={}){
+ const level=!session&&Object.hasOwn(matchSettings.levels,settings.level)?settings.level:null
+ const human=level?matchSettings.resolveSide(settings.side):null
+ const minutes=session?.state.minutes||(!session&&Object.hasOwn(matchSettings.times,settings.minutes)?Number(settings.minutes):0)
+ let clock=session?.state.clock||matchSettings.clock(minutes,session?null:Date.now())
+ let redoStack=[]
+ let thinking=null,computerTimer
  const root=document.querySelector('#game')
  const music=document.querySelector('#music')
  const normalVolume=.15
@@ -58,9 +64,15 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
      <div id="proposal" hidden><span></span><button id="accept">Accept</button><button id="decline">Decline</button></div>
     </div>
     <div id="status" role="status"></div>
+    <div id="clocks" hidden>
+     <div data-side="w">White <strong></strong></div>
+     <span></span>
+     <div data-side="b">Black <strong></strong></div>
+    </div>
     <section id="board" aria-label="Chessboard"></section>
     <div class="actions">
      <button id="undo" class="minor">Undo</button>
+     <button id="redo" class="minor">Redo</button>
      <button id="reset">New Game</button>
      <button id="flip" class="minor">Flip board</button>
     </div>
@@ -77,6 +89,16 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
       <button id="draw" class="minor">Agree to draw</button>
       <button id="resign" class="minor">Resign</button>
      </div>
+    </div>
+    <div class="panel" id="chat" hidden>
+     <h2>Match chat</h2>
+     <p></p>
+     <button id="connect-chat" class="minor">Join chat</button>
+     <div role="log" aria-label="Match messages"></div>
+     <form hidden autocomplete="off">
+      <input aria-label="Message" placeholder="Message…" maxlength="300" autocomplete="off" required>
+      <button type="submit">Send</button>
+     </form>
     </div>
    <aside class="panel" id="leaderboard" aria-labelledby="rank-title">
     <svg class="trophy" viewBox="0 0 120 110" aria-hidden="true">
@@ -113,7 +135,11 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
  victory.style.setProperty('--duration',victorySeconds+'s')
  const names={w:white||'White',b:black||'Guest'}
  const ids={w:white?'player:'+playerKey(white):'white',b:black?'player:'+playerKey(black):'guest'}
- const match=JSON.stringify([ids.w,ids.b])
+ if(level){
+  names[human]=white||'You'
+  names[human==='w'?'b':'w']='Computer · '+matchSettings.levels[level]
+ }
+ const match=JSON.stringify(level?['computer',ids.w,level,human,minutes]:minutes?[ids.w,ids.b,minutes]:[ids.w,ids.b])
  const data=readSave(gamesKey,{games:{},scores:[]})
  // Existing device-only totals stay private. Only new results enter the shared standings.
  let gameId=chessLeaderboard.newId()
@@ -123,13 +149,15 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
  let snapshot=''
  const game=new ChessRules.Chess()
  let history=[]
- let flipped=session?.state.side==='b'
+ let flipped=(session?.state.side||human)==='b'
  let outcome=null
  const previous=!session && data.games[match]
  if(previous && !(fromWelcome && previous.outcome)){
   try{
    for(const move of previous.moves)history.push(game.move(move))
    flipped=previous.flipped
+   redoStack=previous.redoStack||[]
+   if(minutes&&previous.clock)clock=previous.clock
    outcome=previous.outcome
    if(previous.gameId)gameId=previous.gameId
   }catch{
@@ -142,8 +170,8 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
    saveProfile(names[session.state.side],readProfile().black,!soundOn)
    return
   }
-  data.games[match]={gameId,moves:history.map(move=>move.san),flipped,outcome}
-  localSaved=save(gamesKey,data) && saveProfile(white,black,!soundOn)
+  data.games[match]={gameId,moves:history.map(move=>move.san),flipped,outcome,redoStack,clock}
+  localSaved=save(gamesKey,data) && saveProfile(white,level?readProfile().black:black,!soundOn)
   updateStatus()
  }
  function updateStatus(){
@@ -233,7 +261,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
  }
  function celebrate(side){
   victory.querySelector('.winner').textContent=names[side]
-  victory.querySelector('strong').textContent=session && side!==session.state.side?'Wins!':'You WON'
+  victory.querySelector('strong').textContent=(session||level)&&side!==(session?.state.side||human)?'Wins!':'You WON'
   victory.hidden=false
   shower('snow',victorySeconds)
   if(soundOn){
@@ -247,6 +275,9 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
  const choices=root.querySelector('#choices')
  const flip=root.querySelector('#flip')
  const undo=root.querySelector('#undo')
+ const redo=root.querySelector('#redo')
+ const clocks=root.querySelector('#clocks')
+ const displays={w:clocks.querySelector('[data-side=w]'),b:clocks.querySelector('[data-side=b]')}
  const resign=root.querySelector('#resign')
  const draw=root.querySelector('#draw')
  const log=root.querySelector('#history')
@@ -257,7 +288,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
  const cells=new Map()
  let selected=null
  let options=[]
- let focused='e2'
+ let focused=flipped?'e7':'e2'
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  function ask(question,buttons){
   root.querySelector('#question').textContent=question
@@ -275,10 +306,70 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
   dialog.showModal()
  }
  root.querySelector('#cancel').onclick=()=>dialog.close()
+ function stopComputer(){
+  clearTimeout(computerTimer)
+  thinking?.terminate()
+  thinking=null
+ }
+ function requestComputer(){
+  stopComputer()
+  if(!level||outcome||human===game.turn())return
+  const position={moves:history.map(m=>m.san),level}
+  const respond=move=>{
+   if(outcome||game.turn()===human||!move)return
+   play(move)
+  }
+  computerTimer=setTimeout(()=>{
+   const fallback=()=>respond(computerMove(position,400))
+   if(location.protocol==='file:'||!window.Worker)return fallback()
+   try{
+    const worker=thinking=new Worker('computer.js')
+    worker.onmessage=event=>{if(worker===thinking)respond(event.data)}
+    worker.onerror=event=>{
+     event.preventDefault()
+     if(worker===thinking){stopComputer();fallback()}
+    }
+    worker.postMessage(position)
+   }catch{fallback()}
+  },400)
+ }
+ function showClock(){
+  clocks.hidden=!clock
+  if(!clock)return
+  const now=Date.now()+(session?.state.offset||0)
+  const active=clock.since!==null&&!outcome
+  for(const side of ['w','b']){
+   const running=active&&game.turn()===side
+   const left=running?matchSettings.remaining(clock,side,now):clock[side]
+   const display=displays[side]
+   const seconds=Math.ceil(left/1000)
+   const label=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+   const time=display.querySelector('strong')
+   if(time.textContent!==label)time.textContent=label
+   display.classList.toggle('running',running)
+   display.classList.toggle('urgent',left<=30000)
+   if(running&&left===0&&!session){settleClock();return}
+  }
+ }
+ // Charge elapsed time before changing turns. Takebacks never refund time.
+ function settleClock(){
+  if(outcome)return false
+  if(!clock||session)return true
+  const now=Date.now(),side=game.turn()
+  clock[side]=matchSettings.remaining(clock,side,now)
+  clock.since=now
+  if(clock[side]>0)return true
+  const result=matchSettings.timeout(game)
+  finish(result.winner,result.reason)
+  update()
+  return false
+ }
  function finish(winner,reason){
+  if(clock)clock.since=null
+  if(dialog.open)dialog.close()
   outcome={winner,reason}
-  const end=!winner?'draw':reason==='Resignation'?'resign':'mate'
-  chessLeaderboard.publish(gameId,white,black,history.map(move=>move.lan),end)
+  const end=!winner?'draw':reason==='Resignation'?'resign':reason==='Time expired'?'timeout':'mate'
+  if(!level)chessLeaderboard.publish(gameId,white,black,history.map(move=>move.lan),end)
   if(winner){
    lastWinner=ids[winner]
    celebrate(winner)
@@ -314,6 +405,8 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
    return
   }
   if(soundOn && music.paused)music.play().catch(()=>{})
+  if(!settleClock())return
+  redoStack=[]
   const played=game.move({from:move.from,to:move.to,promotion:move.promotion})
   history.push(played)
   tone(played.captured?294:played.color==='w'?523:392)
@@ -441,19 +534,22 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
    const result=outcome.winner?names[outcome.winner]+' wins':'Draw'
    status.textContent=result+' · '+outcome.reason
   }else{
-   status.textContent=names[side]+'’s turn · '+colorName(side)+(game.inCheck()?' in check':'')
+   const turn=!level?names[side]+'’s turn':human===side?'Your turn':names[side]+' is thinking…'
+   status.textContent=turn+' · '+colorName(side)+(game.inCheck()?' in check':'')
   }
   status.classList.toggle('alert',game.inCheck())
   for(const color of ['w','b']){
    const player=players[color]
-   player.querySelector('b').textContent=names[color]
-   player.title=colorName(color)
+   player.querySelector('b').textContent=level&&color!==human?'AI · '+matchSettings.levels[level]:names[color]
+   player.title=colorName(color)+' · '+names[color]
    player.classList.toggle('current',!outcome&&color===side)
   }
-  undo.disabled=Boolean(outcome||!history.length)
+  undo.disabled=Boolean(outcome||!history.length||(level&&!history.some(m=>m.color===human)))
+  redo.disabled=Boolean(outcome||!redoStack.length)
+  draw.hidden=Boolean(level)
   draw.disabled=resign.disabled=Boolean(outcome)
   log.replaceChildren()
-  if(!history.length)log.textContent='Select a piece to see its legal moves.'
+  if(!history.length&&!outcome)log.textContent='Select a piece to see its legal moves.'
   history.forEach((move,i)=>{
    if(i%2===0){
     const number=document.createElement('span')
@@ -466,7 +562,9 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
   })
   log.scrollTop=log.scrollHeight
   if(session)roomControls()
+  else requestComputer()
   persist()
+  showClock()
  }
  flip.onclick=()=>{
   flipped=!flipped
@@ -475,23 +573,39 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
   persist()
  }
  undo.onclick=()=>{
-  if(!history.length||outcome)return
-  const last=game.undo()
-  history.pop()
+  if(session||undo.disabled||!settleClock())return
+  const group=[]
+  let last
+  do{
+   last=game.undo()
+   history.pop()
+   group.unshift(last.san)
+  }while(level&&last.color!==human&&history.length)
+  redoStack.push(group)
   focused=last.from
   update()
   positionPiece(last.to,last.from)
  }
- resign.onclick=()=>ask(names[game.turn()]+', resign this game?',[
-  ['Resign',()=>{finish(opposite(game.turn()),'Resignation');update()}]
+ redo.onclick=()=>{
+  if(session||redo.disabled||!settleClock())return
+  for(const san of redoStack.pop())history.push(game.move(san,{strict:true}))
+  const last=history.at(-1)
+  focused=last.to
+  update()
+  positionPiece(last.from,last.to)
+ }
+ resign.onclick=()=>ask(names[human||game.turn()]+', resign this game?',[
+  ['Resign',()=>{if(settleClock()){finish(opposite(human||game.turn()),'Resignation');update()}}]
  ])
  draw.onclick=()=>ask('Do both players agree to a draw?',[
-  ['Agree to draw',()=>{finish(null,'By agreement');update()}]
+  ['Agree to draw',()=>{if(settleClock()){finish(null,'By agreement');update()}}]
  ])
  function restart(){
   endVictory()
   stopShower?.()
   history=[]
+  redoStack=[]
+  clock=matchSettings.clock(minutes,Date.now())
   gameId=chessLeaderboard.newId()
   outcome=null
   game.reset()
@@ -503,17 +617,18 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
   if(!outcome&&history.length)ask('Replace this unfinished game?',[['New Game',restart]])
   else restart()
  }
- let send,blocked=false,connectionMessage='',copyMessage='',copyTimer
+ let refreshChat,send,blocked=false,connectionMessage='',copyMessage='',copyTimer
  const connection=root.querySelector('#connection')
  const proposal=root.querySelector('#proposal')
  const reset=root.querySelector('#reset')
  function canMove(){
-  return !outcome && (!session || (!blocked&&session.state.black&&session.state.side===game.turn()))
+  return !outcome&&(!level||game.turn()===human)&&
+   (!session||(!blocked&&session.state.white&&session.state.black&&session.state.side===game.turn()))
  }
  function roomControls(){
   const state=session.state
   const mine=state.side
-  const waiting=!state.black
+  const waiting=!state.white||!state.black
   const request=outcome?state.rematch:state.offer
   const incoming=request&&request!==mine
   const identity='You play '+colorName(mine)
@@ -527,7 +642,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
   proposal.hidden=!incoming
   proposal.querySelector('span').textContent=outcome?'Rematch?':'Draw offered'
   root.querySelector('#accept').disabled=root.querySelector('#decline').disabled=blocked
-  undo.hidden=true
+  undo.hidden=redo.hidden=true
   draw.hidden=resign.hidden=!!outcome||waiting
   draw.textContent=state.offer===mine?'Cancel draw offer':'Offer draw'
   draw.disabled=blocked||!!incoming
@@ -554,7 +669,9 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
    history=[]
    shower('confetti')
   }
-  names.w=state.white
+  clock=state.clock
+  refreshChat()
+  names.w=state.white||'Waiting…'
   names.b=state.black||'Waiting…'
   ids.w='player:'+playerKey(names.w)
   ids.b='player:'+playerKey(names.b)
@@ -570,7 +687,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
    if(move.isKingsideCastle())positionPiece('h'+move.to[1],'f'+move.to[1])
    if(move.isQueensideCastle())positionPiece('a'+move.to[1],'d'+move.to[1])
   }
-  if(before&&!before.black&&state.black){
+  if(before&&(!before.white||!before.black)&&state.white&&state.black){
    tone(660)
    shower('confetti')
   }
@@ -604,6 +721,7 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
   root.querySelector('#accept').onclick=()=>send(outcome?'rematch':'accept')
   root.querySelector('#decline').onclick=()=>send(outcome?'reject':'decline')
   reset.onclick=()=>send('rematch')
+  refreshChat=matchChat(root.querySelector('#chat'),session)
   applyRoom(session.state)
   send=rooms.connect(session,applyRoom,(message,lock)=>{
    const changed=blocked!==lock
@@ -616,6 +734,10 @@ function openGame(white,black,soundOn,fromWelcome=false,session=null){
  orderBoard()
  updateSound()
  chessLeaderboard.watch(showScores)
+ if(minutes){
+  clocks.querySelector('span').textContent=matchSettings.times[minutes]
+  setInterval(showClock,200)
+ }
  if(session)startRoom()
  else update()
 }
@@ -625,5 +747,5 @@ if(document.querySelector('#game')){
  const last=readProfile()
  const white=query.get('player')?.trim().slice(0,32)??last.white
  const black=query.has('player')?(query.get('opponent')||'').trim().slice(0,32):last.black
- openGame(white,black,!last.muted)
+ openGame(white,black,!last.muted,false,null,Object.fromEntries(query))
 }

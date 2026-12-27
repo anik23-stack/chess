@@ -1,9 +1,26 @@
 # Holiday Chess
 
-Play online at https://holiday-chess-scores-3fjng1.divineridge8192.chatgpt.site/play/ or open index.html in a browser.
-Same device mode works offline. For online play, choose Create room, enter your nickname,
-then share the six-character code or copy the invite link. A friend opens Join room,
-enters their nickname and the code, and plays Black. Only the two seats can play.
+Open index.html or launch Chess from the adjacent Game Hub folder.
+Same device and vs Computer work offline. The online service also serves a copy at
+https://holiday-chess-scores-3fjng1.divineridge8192.chatgpt.site/play/. Changes to online features
+require updating the separate leaderboard worker and its client.
+
+## Play modes
+
+- **vs Computer** lets you play White, Black or a random colour. Easy varies its choices,
+  Medium looks ahead to your reply, and Hard searches deeper with a time limit.
+  The AI runs in the browser. Practice games stay out of the public standings.
+- **Same device** lets two people take turns on one board.
+- **Create room** lets the host choose White, Black or Random. Share the six-character
+  code or invite link. A friend chooses **Join room** and takes the remaining seat.
+
+Choose no time limit or 1, 3, 5, 10, 15 or 30 minutes per player. Clocks start when
+the board opens locally or when the second seat fills online. Time keeps running
+when you leave the tab. A player who runs out of time loses unless the opponent has
+only a king or a king and one bishop or knight, in which case the game is drawn.
+
+## Online games
+
 Use the same browser and website to reconnect. The private seat key stays in that browser.
 A room expires 24 hours after its last move or other room action.
 The server keeps online moves, player names and the result to synchronize the room.
@@ -11,18 +28,26 @@ A draw needs acceptance, resignation ends the game immediately, and rematches sw
 Online games don't allow undo. Moves usually appear in about two seconds.
 The leaderboard records finished games once and doesn't expose room codes or moves.
 
-Same-device rules
+Both players can select **Join chat** during the match. WebRTC sends text directly
+between the browsers. The server exchanges temporary connection details only.
+This may reveal your IP address to your opponent. Some networks block direct connections.
+The last 100 messages are visible in the open tab and clear on leaving or game end.
+A rematch starts with an empty chat.
+
+## Local rules
 White goes first. Select a piece and its destination, drag it, or use arrow keys with Enter
 or Space. Escape clears your selection. To castle, move the king two squares toward the rook.
 
-A pair of names in the same color order resumes its unfinished game in this browser.
-Undo is available before a game ends. A new game keeps win totals. Checkmate and
+Use the same players, colours, time limit and difficulty to resume an unfinished game.
+Undo and Redo are available before the game ends. Against the computer, each step
+includes your move and the computer's reply if it has played. Playing a different move
+clears Redo. Taking back moves does not refund time. A new game keeps win totals. Checkmate and
 resignation award a win. Stalemate, insufficient material, threefold repetition,
 the fifty-move rule and agreed draws end the game without a win.
 Same-device saves stay in the browser. The public leaderboard at
 https://holiday-chess-scores-3fjng1.divineridge8192.chatgpt.site updates every 10 seconds.
 Use nicknames. Players who use the same name share a score regardless of case or color.
-Guest wins share one Guest entry. Checkmates and resignations award a win. Completed
+Guest wins share one Guest entry. Checkmates, resignations and time wins count. Completed
 games send the nicknames, moves and ending for validation. The local-play score service stores the two
 names, result and game ID, without the move list. Older private totals stay local.
 If offline, reopen the same game site or file in the same browser to retry pending results.
